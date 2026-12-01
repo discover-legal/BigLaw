@@ -15,10 +15,13 @@ record of what each PR did. v1 (Go under `biglaw-go/`, DyTopo) is frozen on the 
   § Configuration, § Exposure.
 - `internal/store` — `Open` (DSN check, pgvector, migrations), `InTx`, chunked `bytea` files
   (16 upload / 4 read slots), name and id policy. README § Database, § Files.
-- `internal/docs` (+ `ooxml`, the `.docx` reader) — documents, sections, chunks: ingest (PDF and
-  `.docx` in the bounded child), vision transcription and its jobs, the section tree, lexical and
-  hybrid search, the page reader, the verification ladder, the document routes, and the `retrieve`
-  and `verify_quote` tools. README § Documents; docs/documents.md.
+- `internal/docs` (+ `ooxml`, the `.docx` reader and track-changes writer) — documents, sections,
+  chunks: ingest (PDF and `.docx` in the bounded child), vision transcription and its jobs, the
+  section tree, lexical and hybrid search, the page reader, the verification ladder, the document
+  routes, the `retrieve` and `verify_quote` tools, and track changes (`changes.go`, `locate.go`,
+  `childdocx.go`; migration 0013 `change_sets`): a change set is located in the stored text, then
+  written into the `.docx` in the child as tracked changes on every download; no model. README
+  § Documents, § Track changes; docs/documents.md.
 - `internal/model` — the only model client (chat, tool calls, images, `Embed`), typed errors,
   `Roles`, prices, `model.Fake`. README § Model client; docs/reference.md § Model client.
 - `internal/agent` — the runtime: registry, schema subset, `Runtime.Run`/`Invoke`, `Budget`, the
@@ -33,7 +36,8 @@ record of what each PR did. v1 (Go under `biglaw-go/`, DyTopo) is frozen on the 
 - `internal/auth` — sign-in: OIDC code flow + PKCE, ID-token verification, sessions, `IsAdmin`.
   README § Sign-in.
 - `internal/api` — the REST surface (request bodies validated by the agent's schema subset), SSE,
-  Manage routes, `Principal`, `RequireSignIn`, the embedded UI. README § Memo workflow (REST API), § Sign-in.
+  Manage routes, the track-changes routes (`changes.go`), `Principal`, `RequireSignIn`, the embedded
+  UI. README § Memo workflow (REST API), § Track changes, § Sign-in.
 - Test support: `internal/store/storetest` (a schema per DB test, slots), `internal/engine/figtest`
   (the figure reader's stand-in), `internal/auth/authtest` (a fake OpenID provider).
   docs/patterns.md § Test patterns.
@@ -45,8 +49,8 @@ record of what each PR did. v1 (Go under `biglaw-go/`, DyTopo) is frozen on the 
   pinned bench (`eval/bench/`). README § Memo workflow; docs/benchmarks.md.
 - `setup.sh` — the one-command installer (README § Install; `TestSetupScriptMatchesRepo`).
 
-Planned, not built: see README § What exists today (next: PR 3d the `.docx` writer and tracked
-changes, PR 5 diligence). Lexical search alone measured E4 0.882; the hybrid gate is not yet judged.
+Planned, not built: see README § What exists today (next: PR 5 diligence; the memo's own `.docx`
+export is not built). Lexical search alone measured E4 0.882; the hybrid gate is not yet judged.
 
 ## Rules
 - Dependencies: `github.com/lib/pq` and `github.com/ledongthuc/pdf` (budget 3). No ORM, no web
@@ -67,6 +71,10 @@ changes, PR 5 diligence). Lexical search alone measured E4 0.882; the hybrid gat
   index to the vector leg (it breaks scoped recall); a query is embedded only after the word check
   and only when the scope has vectors. An embedding failure leaves the document lexical
   (`EmbedNote`), never fails the ingest.
+- The `.docx` writer runs only in the child too (`docxInChild`, the `__biglaw-docx` verb): the
+  server never opens the archive; a change set is located in the stored text at POST and again
+  in the child at render. The writer's text must stay the reader's (`TestWriterTextEqualsReaderText`):
+  a change to what the reader treats as text changes `scan` the same way.
 - New env var = add it to `envVars` in `cmd/biglaw/config.go`, README's table and
   docker-compose; `TestEnvVarTablesAgree` fails otherwise. Declare a variable in the PR that
   first reads it, not before. Read env only through that table (literal names; `scripts/loc.py`
