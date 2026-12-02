@@ -173,7 +173,7 @@ func scan(src string) (*index, error) {
 					cur.WriteString(map[string]string{"tab": "\t", "br": "\n", "cr": "\n", "noBreakHyphen": "‑"}[t.Name.Local])
 				}
 			case "sym":
-				if c, err := strconv.ParseUint(attr(t, "char"), 16, 32); inRun && err == nil && utf8.ValidRune(rune(c)) && !unicode.Is(unicode.Co, rune(c)) && c >= 0x20 {
+				if c, err := strconv.ParseUint(attr(t, "char"), 16, 31); inRun && err == nil && utf8.ValidRune(rune(c)) && !unicode.Is(unicode.Co, rune(c)) && c >= 0x20 {
 					cur.WriteRune(rune(c))
 				}
 				if inRun {
