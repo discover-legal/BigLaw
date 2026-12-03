@@ -3,9 +3,10 @@ name: CI
 # Adapted from v1's .github/workflows/ci.yml (fix/ci-and-citation-parse):
 # the Go module is now the repo root, Postgres (with pgvector) runs as a service
 # container, and BIGLAW_REQUIRE_DB=1 turns any skipped database test into a failure.
-# Four jobs run in parallel: go (make ci), lint (staticcheck, shellcheck, govulncheck),
-# docker (image build + Compose smoke test) and ui (npm ci, build, test); after all four
-# pass on a push to main or a v* tag, publish pushes the image setup.sh pulls.
+# Five jobs run in parallel: go (make ci), lint (staticcheck, shellcheck, govulncheck),
+# docker (image build + Compose smoke test), docx (rendered .docx fixtures open in LibreOffice)
+# and ui (npm ci, build, test); after all five pass on a push to main or a v* tag, publish
+# pushes the image setup.sh pulls.
 on:
   pull_request:
   push:
@@ -82,6 +83,21 @@ jobs:
       - name: govulncheck
         run: make vuln
 
+  docx:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.11"
+          cache-dependency-path: go.sum
+      - name: install LibreOffice Writer
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libreoffice-writer
+      # every rendered track-changes fixture opens in LibreOffice (README § Track changes)
+      - name: make validate-docx
+        run: make validate-docx
+
   ui:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -130,7 +146,7 @@ jobs:
 
   publish:
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
-    needs: [go, lint, ui, docker]
+    needs: [go, lint, docx, ui, docker]
     runs-on: ubuntu-latest
     concurrency: { group: "publish-${{ github.ref }}", cancel-in-progress: false } # an older build never lands last
     permissions:
