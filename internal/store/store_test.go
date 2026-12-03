@@ -185,7 +185,7 @@ func TestOpenNeedsVector(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer admin.Close()
+	t.Cleanup(func() { admin.Close() }) // not a defer: the cleanup that drops what this test creates runs after the function returns
 	var super bool
 	if err := admin.QueryRow(`SELECT rolsuper FROM pg_roles WHERE rolname = current_user`).Scan(&super); err != nil || !super {
 		t.Skipf("needs a superuser BIGLAW_TEST_DSN (CI's is): %v", err)
@@ -202,7 +202,9 @@ func TestOpenNeedsVector(t *testing.T) {
 	t.Cleanup(func() {
 		for _, q := range []string{`DROP DATABASE IF EXISTS ` + without + ` WITH (FORCE)`, `DROP DATABASE IF EXISTS ` + with + ` WITH (FORCE)`,
 			`DROP DATABASE IF EXISTS ` + fresh + ` WITH (FORCE)`, `DROP ROLE IF EXISTS ` + role} {
-			admin.Exec(q)
+			if _, err := admin.Exec(q); err != nil {
+				t.Errorf("cleanup %q: %v", q, err)
+			}
 		}
 	})
 	dsnFor := func(db string, as *url.Userinfo) string {
